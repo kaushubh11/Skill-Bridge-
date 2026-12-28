@@ -1,0 +1,58 @@
+/* Colours and type taken from the Figma frame "SkillBridge / Home v2". */
+:root {
+  --cream: #f5f3ec;
+  --white: #fff;
+  --ink: #0e1512;
+  --muted: #616663;
+  --line: #dedbcf;
+  --teal: #0f766e;
+  --mint: #dbede3;
+  --lime: #d4f25a;
+  --coral: #ff7a59;
+  --coral-soft: #ffe8de;
+  --coral-ink: #b8431f;
+  --on-dark: #b2c2ba;
+  --sans: 'Geist Variable', system-ui, sans-serif;
+  --serif: 'Instrument Serif', Georgia, serif;
+  --gutter: clamp(20px, 6.67vw, 96px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 110px; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 16px/1.55 var(--sans); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; text-wrap: balance; }
+em { font-style: italic; }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+b, strong { font-weight: 500; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+
+.wordmark { font-weight: 600; font-size: 19px; letter-spacing: -.03em; }
+.kicker { display: block; color: var(--teal); font-weight: 600; font-size: 12px; line-height: 16px; letter-spacing: .12em; text-transform: uppercase; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 18px 28px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 500; font-size: 16px; line-height: 21px; white-space: nowrap; transition: background .25s, transform .25s var(--ease); }
+.button .arrow { color: var(--lime); }
+.button:hover { background: var(--teal); }
+.button:active { transform: scale(.97); }
+.button-small { padding: 11px 20px; font-size: 14px; line-height: 18px; }
+.text-button { display: inline-flex; align-items: center; gap: 8px; padding: 18px 6px; font-weight: 500; line-height: 21px; background: linear-gradient(currentColor, currentColor) 6px calc(100% - 13px) / 0 1.5px no-repeat; transition: background-size .35s var(--ease); }
+.text-button:hover { background-size: calc(100% - 12px) 1.5px; }
+.arrow { transition: transform .3s var(--ease); }
+a:hover > .arrow, button:hover > .arrow { transform: translateX(5px); }
+
+.chip { display: inline-flex; align-items: center; width: fit-content; padding: 5px 11px; border-radius: 999px; background: var(--mint); color: var(--teal); font-weight: 500; font-size: 12px; line-height: 16px; white-space: nowrap; transition: background .3s, color .3s; }
+.chip-gap { background: var(--coral-soft); color: var(--coral-ink); }
+.chip-lime { background: var(--lime); color: var(--ink); }
+.chip-ink { background: var(--ink); color: var(--lime); }
+.chip-dark { background: #263833; color: var(--lime); }
+.chip-white { background: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
