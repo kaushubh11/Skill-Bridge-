@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import Intro from './components/Intro.jsx'
 import Home from './pages/Home.jsx'
 import Auth from './pages/Auth.jsx'
 
@@ -14,7 +15,27 @@ function ScrollManager() {
   return null
 }
 
+/** The intro plays when the site is opened on the home page, unless motion is reduced. */
+const shouldPlayIntro = ({ pathname, hash }) =>
+  pathname === '/' && !hash && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export default function App() {
+  const location = useLocation()
+  // 'playing' covers the page, 'revealing' lifts the cover, 'done' removes it.
+  const [intro, setIntro] = useState(() => (shouldPlayIntro(location) ? 'playing' : 'done'))
+  const reveal = useCallback(() => setIntro('revealing'), [])
+  const finish = useCallback(() => setIntro('done'), [])
+
+  return (
+    <>
+      {intro !== 'done' && <Intro onReveal={reveal} onDone={finish} />}
+      {/* The page mounts as the cover lifts, so its own entrance animations are seen. */}
+      {intro !== 'playing' && <Pages />}
+    </>
+  )
+}
+
+function Pages() {
   return (
     <>
       <ScrollManager />

@@ -9,12 +9,29 @@ const pitch = {
   employer: ['Meet people who are ', 'ready to work.'],
 }
 
-function Field({ label, name, error, hint, ...input }) {
+const strengthLabels = ['Too short', 'Fair', 'Good', 'Strong']
+
+/** 0 to 3. Anything under the 8 character minimum scores 0. */
+function passwordStrength(password) {
+  if (password.length < 8) return 0
+  const mixed = /[a-z]/.test(password) && /[A-Z]/.test(password) && /[\d\W]/.test(password)
+  return 1 + (password.length >= 12) + mixed
+}
+
+function Field({ label, name, error, hint, type = 'text', ...input }) {
+  const [visible, setVisible] = useState(false)
   const note = error || hint
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <label htmlFor={name}>{label}</label>
-      <input id={name} name={name} aria-invalid={Boolean(error)} aria-describedby={note ? `${name}-note` : undefined} {...input} />
+      <div className="control">
+        <input id={name} name={name} type={visible ? 'text' : type} aria-invalid={Boolean(error)} aria-describedby={note ? `${name}-note` : undefined} {...input} />
+        {type === 'password' && (
+          <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
+            {visible ? 'Hide' : 'Show'}
+          </button>
+        )}
+      </div>
       {note && <small id={`${name}-note`}>{note}</small>}
     </div>
   )
@@ -38,6 +55,8 @@ export default function Auth({ mode }) {
       setChecked(false)
     },
   })
+
+  const strength = passwordStrength(values.password)
 
   const submit = (e) => {
     e.preventDefault()
@@ -72,6 +91,12 @@ export default function Auth({ mode }) {
           <Field label="Email" type="email" autoComplete="email" {...field('email')} />
           <Field label="Password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
             hint={signup ? 'At least 8 characters' : undefined} {...field('password')} />
+          {signup && values.password && (
+            <div className="strength" data-level={strength}>
+              <span aria-hidden="true"><i /><i /><i /><i /></span>
+              <small role="status">{strengthLabels[strength]}</small>
+            </div>
+          )}
           <button type="submit" className="button">{signup ? 'Create account' : 'Log in'} <Arrow /></button>
           <p className="auth-status" role="status">
             {checked && 'Your details look right. Accounts are not saved yet because the server is the next part to be built.'}

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** Animates a whole number towards `target`. Jumps straight there if motion is reduced. */
-export function useCountUp(target, duration = 700) {
-  const [value, setValue] = useState(target)
-  const current = useRef(target)
+/** Animates a whole number from `initial` towards `target`. Jumps straight there if motion is reduced. */
+export function useCountUp(target, { duration = 900, initial = target } = {}) {
+  const [value, setValue] = useState(initial)
+  const current = useRef(initial)
   useEffect(() => {
     const from = current.current
     if (from === target) return

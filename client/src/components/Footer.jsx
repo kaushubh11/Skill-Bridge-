@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import Reveal from './Reveal.jsx'
 
 // Items without a link are shown as plain text until their page exists.
 const columns = [
@@ -21,7 +22,9 @@ export default function Footer() {
           ))}
         </div>
       </div>
-      <div className="footer-word" aria-hidden="true">SkillBridge</div>
+      <Reveal className="footer-word" aria-hidden="true">
+        {[...'SkillBridge'].map((letter, i) => <span key={i} style={{ '--i': i }}>{letter}</span>)}
+      </Reveal>
     </footer>
   )
 }

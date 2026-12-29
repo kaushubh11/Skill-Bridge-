@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 const links = [
@@ -10,14 +10,25 @@ const links = [
 
 export default function Nav() {
   const [open, setOpen] = useState(false)
+  const header = useRef(null)
   const close = () => setOpen(false)
+
+  // Tapping anywhere outside the open menu closes it.
+  useEffect(() => {
+    if (!open) return
+    const outside = (e) => !header.current.contains(e.target) && setOpen(false)
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+
   return (
-    <header className="nav" onKeyDown={(e) => e.key === 'Escape' && close()}>
+    <header ref={header} className="nav" onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <div className="scroll-progress" aria-hidden="true" />
       <div className={`nav-pill ${open ? 'is-open' : ''}`}>
         <Link className="wordmark" to="/" onClick={close}>SkillBridge</Link>
         <nav id="main-menu" className="nav-links" aria-label="Main">
-          {links.map(([label, to]) => <Link key={label} to={to} onClick={close}>{label}</Link>)}
-          <Link className="only-mobile" to="/login" onClick={close}>Log in</Link>
+          {links.map(([label, to], i) => <Link key={label} to={to} style={{ '--i': i }} onClick={close}>{label}</Link>)}
+          <Link className="only-mobile" to="/login" style={{ '--i': links.length }} onClick={close}>Log in</Link>
         </nav>
         <div className="nav-actions">
           <Link className="nav-login" to="/login">Log in</Link>
