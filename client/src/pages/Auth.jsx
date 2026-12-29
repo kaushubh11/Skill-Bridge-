@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth.jsx'
 import Bridge from '../components/Bridge.jsx'
 import { Arrow } from '../components/Icons.jsx'
 import { validateAuth } from './validateAuth.js'
@@ -43,7 +44,9 @@ export default function Auth({ mode }) {
   const role = params.get('role') === 'employer' ? 'employer' : 'graduate'
   const [values, setValues] = useState({ name: '', company: '', email: '', password: '' })
   const [errors, setErrors] = useState({})
-  const [checked, setChecked] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [sending, setSending] = useState(false)
+  const auth = useAuth()
 
   const field = (name) => ({
     name,
@@ -52,20 +55,40 @@ export default function Auth({ mode }) {
     onChange: (e) => {
       setValues({ ...values, [name]: e.target.value })
       setErrors({ ...errors, [name]: undefined })
-      setChecked(false)
+      setFailure('')
     },
   })
 
   const strength = passwordStrength(values.password)
 
-  const submit = (e) => {
-    e.preventDefault()
-    const found = validateAuth(values, { signup, role })
+  // Also moves people on once they have signed up or logged in.
+  if (auth.user) return <Navigate to="/dashboard" replace />
+
+  const showErrors = (form, found) => {
     setErrors(found)
-    const first = Object.keys(found)[0]
-    if (first) e.currentTarget.elements[first].focus()
-    // TODO (Week 4): send to POST /api/auth/signup or /api/auth/login once the backend exists.
-    setChecked(!first)
+    form.elements[Object.keys(found)[0]]?.focus()
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (sending) return
+    const form = e.currentTarget
+    const found = validateAuth(values, { signup, role })
+    showErrors(form, found)
+    if (Object.keys(found).length) return
+    setSending(true)
+    setFailure('')
+    try {
+      const { name, company, email, password } = values
+      // The database calls graduates "candidates".
+      if (signup) await auth.signup({ role: role === 'employer' ? role : 'candidate', name, email, password, ...(role === 'employer' && { company }) })
+      else await auth.login({ email, password })
+    } catch (error) {
+      if (error.fields) showErrors(form, error.fields)
+      else setFailure(error.message)
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -80,7 +103,7 @@ export default function Auth({ mode }) {
               {['graduate', 'employer'].map((option) => (
                 <label key={option}>
                   <input type="radio" name="role" checked={role === option}
-                    onChange={() => { setParams({ role: option }, { replace: true }); setErrors({}); setChecked(false) }} />
+                    onChange={() => { setParams({ role: option }, { replace: true }); setErrors({}); setFailure('') }} />
                   <span>{option === 'graduate' ? 'A graduate' : 'An employer'}</span>
                 </label>
               ))}
@@ -97,10 +120,8 @@ export default function Auth({ mode }) {
               <small role="status">{strengthLabels[strength]}</small>
             </div>
           )}
-          <button type="submit" className="button">{signup ? 'Create account' : 'Log in'} <Arrow /></button>
-          <p className="auth-status" role="status">
-            {checked && 'Your details look right. Accounts are not saved yet because the server is the next part to be built.'}
-          </p>
+          <button type="submit" className="button" aria-disabled={sending}>{sending ? 'One moment…' : signup ? 'Create account' : 'Log in'} <Arrow /></button>
+          <p className="auth-status is-error" role="alert">{failure}</p>
           <p className="auth-switch">
             {signup ? 'Already have an account? ' : 'New to SkillBridge? '}
             <Link to={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'}</Link>

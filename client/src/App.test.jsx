@@ -7,6 +7,19 @@ Element.prototype.scrollIntoView = () => {}
 const open = (path = '/') => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
 afterEach(cleanup)
 
+// Stands in for the server. Tests set `replies` to choose what each address answers.
+let replies, sent
+beforeEach(() => {
+  replies = {}
+  sent = []
+  globalThis.fetch = async (url, options) => {
+    if (options) sent.push([url, JSON.parse(options.body)])
+    const [status, data] = replies[url] ?? [200, { user: null }]
+    return { ok: status < 400, status, json: async () => data }
+  }
+})
+const person = { id: '1', name: 'Test Person', email: 'test@example.com', role: 'candidate' }
+
 test('practising Docker closes the gap and raises the score', async () => {
   open()
   expect(screen.getByText('Gap · Docker')).toBeTruthy()
@@ -29,7 +42,8 @@ test('the employer button opens sign up with the employer role', async () => {
   expect(screen.getByLabelText('Company name')).toBeTruthy()
 })
 
-test('sign up reports missing and wrong details, then accepts good ones', async () => {
+test('sign up reports missing and wrong details, then creates the account', async () => {
+  replies['/api/auth/signup'] = [201, { user: person }]
   open('/signup')
   await userEvent.click(screen.getByRole('button', { name: /Create account/ }))
   expect(screen.getByText('Enter your full name')).toBeTruthy()
@@ -40,7 +54,8 @@ test('sign up reports missing and wrong details, then accepts good ones', async 
   expect(screen.getByText('Use at least 8 characters')).toBeTruthy()
   await userEvent.type(screen.getByLabelText('Password'), '-but-longer')
   await userEvent.click(screen.getByRole('button', { name: /Create account/ }))
-  expect(screen.getByText(/Your details look right/)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Welcome, Test' })).toBeTruthy()
+  expect(sent).toEqual([['/api/auth/signup', { role: 'candidate', name: 'Test Person', email: 'test@example.com', password: 'short-but-longer' }]])
 })
 
 test('choosing another job shows the skills for that job', async () => {
@@ -63,6 +78,35 @@ test('the password can be shown and hidden', async () => {
   expect(screen.getByLabelText('Password').type).toBe('text')
   await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
   expect(screen.getByLabelText('Password').type).toBe('password')
+})
+
+test('a refused login shows why', async () => {
+  replies['/api/auth/login'] = [401, { message: 'Email or password is incorrect' }]
+  open('/login')
+  await userEvent.type(screen.getByLabelText('Email'), 'test@example.com')
+  await userEvent.type(screen.getByLabelText('Password'), 'wrong')
+  await userEvent.click(screen.getByRole('button', { name: /Log in/ }))
+  expect(await screen.findByText('Email or password is incorrect')).toBeTruthy()
+})
+
+test('an email that is taken is shown on the email field', async () => {
+  replies['/api/auth/signup'] = [409, { errors: { email: 'An account with this email already exists' } }]
+  open('/signup')
+  await userEvent.type(screen.getByLabelText('Full name'), 'Test Person')
+  await userEvent.type(screen.getByLabelText('Email'), 'test@example.com')
+  await userEvent.type(screen.getByLabelText('Password'), 'long-enough')
+  await userEvent.click(screen.getByRole('button', { name: /Create account/ }))
+  expect(await screen.findByText('An account with this email already exists')).toBeTruthy()
+})
+
+test('the dashboard needs a login, and logging out leaves it', async () => {
+  open('/dashboard')
+  expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeTruthy()
+  cleanup()
+  replies['/api/auth/me'] = [200, { user: person }]
+  open('/dashboard')
+  await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+  expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeTruthy()
 })
 
 describe('with motion allowed', () => {

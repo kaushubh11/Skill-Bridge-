@@ -7,6 +7,7 @@ import './styles/base.css'
 import './styles/home.css'
 import './styles/auth.css'
 import './styles/intro.css'
+import './styles/dashboard.css'
 import App from './App.jsx'
 
 const Router = import.meta.env.MODE === 'preview' ? MemoryRouter : BrowserRouter

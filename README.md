@@ -37,9 +37,18 @@ The project compares four ways of matching CVs to job descriptions: keyword matc
 - **Database:** MongoDB
 - **AI service:** Python and FastAPI
 
+## Running it
+
+You need Node.js 24 and a MongoDB database, such as a free MongoDB Atlas cluster.
+
+1. In `server`, copy `.env.example` to `.env` and fill it in. Run `npm install`, then `npm run dev`.
+2. In `client`, run `npm install`, then `npm run dev`, and open http://localhost:5173.
+
+Run `npm test` in either folder to run its tests.
+
 ## Status
 
-In development. The home, sign up and log in pages are ready. Accounts, job matching and interviews are being built next.
+In development. The home page, accounts, log in and role-based access are ready. Job matching and interviews are being built next.
 
 ## About
 
