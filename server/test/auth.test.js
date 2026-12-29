@@ -4,22 +4,25 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 import mongoose from 'mongoose'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
-import { loadUser, requireRole } from '../src/middleware/auth.js'
+import { loadUser, requireRole, requireVerified } from '../src/middleware/auth.js'
+import EmailCode from '../src/models/EmailCode.js'
 import User from '../src/models/User.js'
 
 const graduate = { role: 'candidate', name: 'Test Person', email: 'test@example.com', password: 'long-enough' }
 const employer = { ...graduate, role: 'employer', email: 'boss@example.com', company: 'Test Co' }
-let mongo, app
+let mongo, app, emails, sendCode
 
 beforeAll(async () => {
   process.env.JWT_SECRET = 'only-for-tests-only-for-tests-only-for-tests'
   mongo = await MongoMemoryServer.create()
   await mongoose.connect(mongo.getUri())
-  await User.init()
+  await Promise.all([User.init(), EmailCode.init()])
 })
 beforeEach(async () => {
-  await User.deleteMany()
-  app = createApp({ limits: { accountFailures: 5, networkFailures: 8, newAccounts: 4 } })
+  await Promise.all([User.deleteMany(), EmailCode.deleteMany()])
+  emails = []
+  sendCode = async (email) => { emails.push(email) }
+  app = createApp({ limits: { accountFailures: 5, networkFailures: 8, newAccounts: 4, codeEmails: 2 }, sendCode: (email) => sendCode(email) })
 })
 afterAll(async () => {
   await mongoose.disconnect()
@@ -121,4 +124,82 @@ test('role guards let in only the right role', async () => {
   await request(guarded).get('/').expect(401)
   await request(guarded).get('/').set('Cookie', await cookieFor(graduate)).expect(403)
   await request(guarded).get('/').set('Cookie', await cookieFor(employer)).expect(200)
+})
+
+describe('email verification', () => {
+  let agent
+  const verify = (code) => agent.post('/api/auth/verify').send({ code })
+  const resend = () => agent.post('/api/auth/verify/resend')
+  const otherThan = (code) => (code === '000000' ? '111111' : '000000')
+  const aMinuteLater = () => EmailCode.updateMany({}, { sentAt: new Date(Date.now() - 61000) })
+  beforeEach(() => { agent = request.agent(app) })
+
+  test('sign up emails a code that verifies the account once', async () => {
+    const res = await signup(graduate, agent).expect(201)
+    expect(res.body.user.emailVerified).toBe(false)
+    expect(emails).toEqual([{ to: 'test@example.com', name: 'Test Person', code: expect.stringMatching(/^\d{6}$/) }])
+    expect(JSON.stringify(await EmailCode.find().lean())).not.toContain(emails[0].code)
+    expect((await verify(emails[0].code).expect(200)).body.user.emailVerified).toBe(true)
+    expect((await agent.get('/api/auth/me')).body.user.emailVerified).toBe(true)
+    expect(await EmailCode.countDocuments()).toBe(0)
+    await resend().expect(200)
+    expect(emails.length).toBe(1)
+  })
+
+  test('five wrong tries cancel the code, even when sent together', async () => {
+    await signup(graduate, agent)
+    const { code } = emails[0]
+    await Promise.all(Array.from({ length: 5 }, () => verify(otherThan(code)).expect(400)))
+    await verify(code).expect(400)
+  })
+
+  test('expired and badly written codes are refused', async () => {
+    await signup(graduate, agent)
+    expect((await verify('12ab').expect(400)).body.errors.code).toBe('Enter the 6-digit code')
+    await verify({ $ne: null }).expect(400)
+    await EmailCode.updateMany({}, { expiresAt: new Date(Date.now() - 1000) })
+    await verify(emails[0].code).expect(400)
+  })
+
+  test('a new code replaces the old one, after a minute and only so often', async () => {
+    await signup(graduate, agent)
+    await resend().expect(429)
+    for (let i = 0; i < 2; i++) {
+      await aMinuteLater()
+      await resend().expect(204)
+    }
+    await aMinuteLater()
+    await resend().expect(429)
+    expect(emails.length).toBe(3)
+    if (emails[0].code !== emails[2].code) await verify(emails[0].code).expect(400)
+    await verify(emails[2].code).expect(200)
+  })
+
+  test('a code only works for the person it was sent to', async () => {
+    await signup(graduate, agent)
+    await signup(employer)
+    if (emails[0].code !== emails[1].code) await verify(emails[1].code).expect(400)
+    await request(app).post('/api/auth/verify').send({ code: emails[0].code }).expect(401)
+  })
+
+  test('guarded routes open once the email is verified', async () => {
+    const guarded = express().use(cookieParser(), loadUser).get('/', requireRole(), requireVerified, (req, res) => res.send('ok'))
+    const cookie = (await signup(graduate, agent)).headers['set-cookie'][0].split(';')[0]
+    await request(guarded).get('/').set('Cookie', cookie).expect(403)
+    await verify(emails[0].code).expect(200)
+    await request(guarded).get('/').set('Cookie', cookie).expect(200)
+  })
+
+  test('if the email fails the account still exists and another code can be sent at once', async () => {
+    const quiet = console.error
+    console.error = () => {}
+    const working = sendCode
+    sendCode = async () => { throw new Error('no connection') }
+    await signup(graduate, agent).expect(201)
+    await resend().expect(502)
+    console.error = quiet
+    sendCode = working
+    await resend().expect(204)
+    await verify(emails[0].code).expect(200)
+  })
 })

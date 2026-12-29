@@ -43,3 +43,9 @@ export function requireRole(...roles) {
     next()
   }
 }
+
+/** Use after requireRole on routes that need a verified email, such as applying for or posting jobs. */
+export function requireVerified(req, res, next) {
+  if (!req.user.emailVerified) return res.status(403).json({ message: 'Verify your email to continue' })
+  next()
+}

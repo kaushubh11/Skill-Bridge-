@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema({
   // Left out of every query unless asked for with .select('+passwordHash').
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ROLES, required: true },
+  emailVerified: { type: Boolean, default: false },
   // Goes up at every log out. Tokens carrying an older number stop working.
   tokenVersion: { type: Number, default: 0 },
   profile: {
@@ -17,7 +18,7 @@ const userSchema = new mongoose.Schema({
 
 /** The only user details that are sent to the browser. */
 userSchema.methods.toPublic = function toPublic() {
-  return { id: this.id, name: this.name, email: this.email, role: this.role, companyName: this.profile?.companyName }
+  return { id: this.id, name: this.name, email: this.email, role: this.role, emailVerified: this.emailVerified, companyName: this.profile?.companyName }
 }
 
 export default mongoose.model('User', userSchema)
